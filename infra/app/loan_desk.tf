@@ -15,7 +15,8 @@
 # lives, hence idle_runtime_session_timeout 120 s and max_lifetime 30 minutes. Two small model calls
 # per task on gpt-oss-120b (max_tokens 400): well under $0.001. The zip is ~37 MB.
 #
-# Before enabling (not done): build/loan_desk.zip from scripts/build_loan_desk.sh; apply
+# Before enabling (not done): add a scripts/build_loan_desk.sh step to .github/workflows/deploy.yml
+# (the deploy builds only the AML zip today, and this file reads build/loan_desk.zip); apply
 # infra/bootstrap first (boundary, apply role and plan role: see investigator.tf); run the deploy
 # once so the gateway URL is stored (second pass), then set loan_desk_enabled = true. Session
 # storage (filesystem_configuration) is a preview feature: confirm it in the region first.
@@ -51,7 +52,8 @@ resource "aws_s3_object" "loan_desk" {
   depends_on  = [aws_s3_bucket_versioning.agent_code]
 }
 
-# --- execution role: one model, its own code and logs, workload tokens. No table rights. ---
+# --- execution role: one model, its own code and logs, workload tokens, and one read of the
+# revocations table (the customer's kill switch, decision 0005). No other table rights. ---
 data "aws_iam_policy_document" "loan_desk_trust" {
   statement {
     actions = ["sts:AssumeRole"]
@@ -87,6 +89,7 @@ resource "aws_iam_role_policy" "loan_desk" {
     Version = "2012-10-17"
     Statement = [
       { Effect = "Allow", Action = "bedrock:InvokeModel", Resource = "arn:aws:bedrock:us-east-1::foundation-model/${local.loan_desk_model}" },
+      { Effect = "Allow", Action = "dynamodb:GetItem", Resource = local.revocations_arn },
       { Effect = "Allow", Action = "s3:GetObject*", Resource = "${aws_s3_bucket.agent_code[0].arn}/${aws_s3_object.loan_desk[0].key}" },
       {
         Effect   = "Allow"
@@ -169,6 +172,8 @@ resource "aws_bedrockagentcore_agent_runtime" "loan_desk" {
     TASK_DB       = "/mnt/session/tasks.db"
     DESK_OIDC_URL = local.cognito_oidc
     DESK_SCOPE    = local.prequal_scope
+    # Revocation is checked by the desk itself: the Runtime authorizer does not see the table.
+    REVOCATIONS_TABLE_ARN = local.revocations_arn
   }
 
   depends_on = [aws_iam_role_policy.loan_desk]

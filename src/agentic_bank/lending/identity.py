@@ -5,6 +5,10 @@ runs, and `request_header_allowlist` passes the Authorization header through. So
 decoded here without checking the signature again. No header means no customer, and the task is
 rejected rather than guessed at. `DESK_MODE=local` (a laptop run) takes the name from
 `DESK_LOCAL_CUSTOMER` instead.
+
+The Runtime's authorizer checks signature, client and scope, but not the customer's kill switch
+(decision 0005). So the desk reads the same revocations row the gateway interceptor reads: a token
+from a sign-in at or before the revocation is no customer. A lookup that fails counts as revoked.
 """
 
 import base64
@@ -13,6 +17,8 @@ import os
 from dataclasses import dataclass
 
 from bedrock_agentcore.runtime import BedrockAgentCoreContext
+
+from agentic_bank.tools.interceptor import is_revoked, revocation_row
 
 
 @dataclass(frozen=True)
@@ -37,6 +43,12 @@ def customer_from_headers() -> Customer | None:
         return None
     try:
         claims = _payload(bearer)
-        return Customer(sub=str(claims["sub"]), username=str(claims["username"]))
+        customer = Customer(sub=str(claims["sub"]), username=str(claims["username"]))
     except IndexError, KeyError, ValueError:
         return None
+    try:
+        row = revocation_row(customer.sub, str(claims.get("client_id")))
+        revoked = is_revoked(row, claims.get("auth_time"))
+    except Exception:  # fail closed, as the interceptor does
+        revoked = True
+    return None if revoked else customer
