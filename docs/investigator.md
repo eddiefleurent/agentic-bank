@@ -110,8 +110,10 @@ empty "no rule applies". Not wired in Terraform yet: the Runtime would need `INV
 ## Deploying it (not done)
 
 1. `scripts/build_investigator.sh` (arm64 wheels, Python 3.14, ~30 MB zip).
-2. Bootstrap (by a human): the workload boundary must allow `s3:GetObject` on the code bucket and
-   logs under `/aws/bedrock-agentcore/runtimes/*`; the apply role must be able to create the bucket.
+2. Bootstrap (by a human): apply `infra/bootstrap`. Its edits cover this: the workload boundary
+   allows `s3:GetObject` on the code bucket and logs under `/aws/bedrock-agentcore/runtimes/*`, the
+   apply role may create the bucket, and the plan role may read the zip object on refresh. The loan
+   desk ([a2a.md](a2a.md)) needs the same change, so one apply unblocks both.
 3. `investigator_enabled = true`, review the plan, apply. The review Lambda switches to
    `REVIEWER=runtime` and its timeout to 140 s; data-reader trusts the Runtime role.
 
