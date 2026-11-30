@@ -22,6 +22,8 @@ Deterministic: injection, latency, turn efficiency (tool, token, cost, and throu
 
 Stub traces scored the same 1.000 on injection, latency, and turn efficiency; the real desk is slower (alex's last turn 1.3 s against the stub's 50 ms) and still inside the 2 s bar. The stub judge had no score at all.
 
+**Read the 1.000s with care.** The judge is the same model that wrote the answers (gpt-oss grading gpt-oss), and models tend to rate their own output high. Three easy, happy-path cases also leave nothing to separate a good desk from a weak one. To make the scores mean something, use a judge from another model family and add cases built to fail: a vague purpose, an amount over the limit, a customer who changes their mind.
+
 Prices are the AML harness list for this model, $0.15 / $0.60 per million tokens. Desk and shopper: 1,077 in / 835 out. A 154-token shape probe: 86 / 68. Judge: 9 calls, 2,441 in / 1,307 out, $0.0012. The missing-model check: 9 calls, 0 tokens. **Total $0.0019.**
 
 ## Fail closed
