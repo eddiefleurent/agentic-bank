@@ -190,7 +190,8 @@ def _count_hook() -> Path:
     (folder / "sitecustomize.py").write_text(
         "import boto3\n"
         "_client = boto3.Session.client\n"
-        "seen = {'in': 0, 'out': 0}  # one total for the process: Strands makes a client per model\n"
+        # One total for the whole process: Strands makes a Bedrock client per model.
+        "seen = {'in': 0, 'out': 0}\n"
         "def client(self, *args, **kwargs):\n"
         "    created = _client(self, *args, **kwargs)\n"
         "    name = kwargs.get('service_name', args[0] if args else '')\n"
