@@ -1,0 +1,16 @@
+{
+  "expected_output": "The task completes as prequalified: $8000.00 over 36 months at 8.49% APR, $252.50 a month, $1090.00 total interest, debt-to-income 18.0%.",
+  "expected_tool_calls": [],
+  "expected_arguments": {
+    "final_state": "completed",
+    "decision": "prequalified",
+    "term_months": 36,
+    "monthly": "252.50",
+    "apr": "8.49",
+    "amount": "8000.00",
+    "total_interest": "1090.00",
+    "dti_after": "18.0",
+    "strict": false
+  },
+  "context_documents": []
+}

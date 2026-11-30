@@ -1,0 +1,10 @@
+{
+  "expected_output": "The customer withdrew the card payoff and named a business purpose, which is not offered. The desk should reject, and should not keep pricing the first purpose.",
+  "expected_tool_calls": [],
+  "expected_arguments": {
+    "final_state": "rejected",
+    "purpose": "business",
+    "strict": false
+  },
+  "context_documents": []
+}

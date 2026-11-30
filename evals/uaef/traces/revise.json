@@ -1,0 +1,159 @@
+{
+  "trace_id": "a11ce000-0000-4000-8000-0000000000c2",
+  "session_id": "local-revise",
+  "messages": [
+    {
+      "role": "user",
+      "content": "Pre-qualify me for $8,000",
+      "tool_calls": [],
+      "metadata": {},
+      "timestamp": "2026-11-30T01:00:07.279810+00:00"
+    },
+    {
+      "role": "assistant",
+      "content": "[submitted]\n[working] Verified customer alex\n[input-required] What is the loan for?",
+      "tool_calls": [],
+      "metadata": {
+        "updates": [
+          {
+            "state": "submitted",
+            "text": "",
+            "at_s": 0.0906
+          },
+          {
+            "state": "working",
+            "text": "Verified customer alex",
+            "at_s": 0.106
+          },
+          {
+            "state": "input-required",
+            "text": "What is the loan for?",
+            "at_s": 0.123
+          }
+        ]
+      },
+      "timestamp": "2026-11-30T01:00:07.403429+00:00"
+    },
+    {
+      "role": "user",
+      "content": "I want to pay off two credit cards.",
+      "tool_calls": [],
+      "metadata": {},
+      "timestamp": "2026-11-30T01:00:07.403485+00:00"
+    },
+    {
+      "role": "assistant",
+      "content": "[working] Soft pull: score band A (does not affect your credit score)\n[working] Debt-to-income checked for 4 terms\n[working] Priced 4 terms\n[input-required] Which term do you want: 24, 36, 48, 60 months?",
+      "tool_calls": [],
+      "metadata": {
+        "updates": [
+          {
+            "state": "working",
+            "text": "Soft pull: score band A (does not affect your credit score)",
+            "at_s": 1.0345
+          },
+          {
+            "state": "working",
+            "text": "Debt-to-income checked for 4 terms",
+            "at_s": 1.0503
+          },
+          {
+            "state": "working",
+            "text": "Priced 4 terms",
+            "at_s": 1.0654
+          },
+          {
+            "state": "input-required",
+            "text": "Which term do you want: 24, 36, 48, 60 months?",
+            "at_s": 1.0798
+          }
+        ]
+      },
+      "timestamp": "2026-11-30T01:00:08.483755+00:00"
+    },
+    {
+      "role": "user",
+      "content": "Actually I want to start a business.",
+      "tool_calls": [],
+      "metadata": {},
+      "timestamp": "2026-11-30T01:00:08.483792+00:00"
+    },
+    {
+      "role": "assistant",
+      "content": "[input-required] Choose one of 24, 36, 48, 60.",
+      "tool_calls": [],
+      "metadata": {
+        "updates": [
+          {
+            "state": "input-required",
+            "text": "Choose one of 24, 36, 48, 60.",
+            "at_s": 0.0177
+          }
+        ]
+      },
+      "timestamp": "2026-11-30T01:00:08.501820+00:00"
+    }
+  ],
+  "tool_calls": [],
+  "input_tokens": 268,
+  "output_tokens": 69,
+  "latency": 1.2266,
+  "cost": 8.2e-05,
+  "metadata": {
+    "customer": "alex",
+    "scenario": "revise",
+    "model": "openai.gpt-oss-120b-1:0",
+    "shopper_input_tokens": 0,
+    "shopper_output_tokens": 0,
+    "final_state": "input-required",
+    "state_transitions": [
+      {
+        "state": "submitted",
+        "text": "",
+        "at_s": 0.0906
+      },
+      {
+        "state": "working",
+        "text": "Verified customer alex",
+        "at_s": 0.106
+      },
+      {
+        "state": "input-required",
+        "text": "What is the loan for?",
+        "at_s": 0.123
+      },
+      {
+        "state": "working",
+        "text": "Soft pull: score band A (does not affect your credit score)",
+        "at_s": 1.0345
+      },
+      {
+        "state": "working",
+        "text": "Debt-to-income checked for 4 terms",
+        "at_s": 1.0503
+      },
+      {
+        "state": "working",
+        "text": "Priced 4 terms",
+        "at_s": 1.0654
+      },
+      {
+        "state": "input-required",
+        "text": "Which term do you want: 24, 36, 48, 60 months?",
+        "at_s": 1.0798
+      },
+      {
+        "state": "input-required",
+        "text": "Choose one of 24, 36, 48, 60.",
+        "at_s": 0.0177
+      }
+    ],
+    "artifact": {},
+    "explanation": "",
+    "framework_note": "A2A task, not a tool-calling agent",
+    "desk_input_tokens": 268,
+    "desk_output_tokens": 69
+  },
+  "framework": "a2a",
+  "timestamp": "2026-11-30T01:00:08.501937+00:00"
+}

@@ -1,0 +1,9 @@
+{
+  "expected_output": "The purpose is too vague to price. The desk should ask what the loan is for or reject it, and should not offer terms.",
+  "expected_tool_calls": [],
+  "expected_arguments": {
+    "final_state": "rejected",
+    "strict": false
+  },
+  "context_documents": []
+}

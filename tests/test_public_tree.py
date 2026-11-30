@@ -124,7 +124,7 @@ def test_uv_lock_hex_bounded_digits_pass(tmp_path: Path) -> None:
     interior = "ab" + "12345678" + "9012" + "cd" * 25
     leading = "12345678" + "9012" + "c" + "ab" * 25 + "d"
     body = f'{{ hash = "sha256:{interior}" }}\n{{ hash = "sha256:{leading}" }}\n'
-    repo = _repo(tmp_path, {"uv.lock": body})
+    repo = _repo(tmp_path, {"uv.lock": body, "evals/uaef/uv.lock": body})
     result = _run(repo)
     assert result.returncode == 0, result.stdout
 

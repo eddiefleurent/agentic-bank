@@ -15,10 +15,11 @@ Tracked text that fails:
   ``arn:aws:...:<id>:``), an AKIA access key id, or an OpenRouter key.
 
 Allowlist entries are (path, line pattern) for known-safe twelve-digit runs.
-A run is ignored only when the file and the pattern both match. On ``uv.lock``
-the run must also sit inside a longer hex token (bounded by ``[0-9a-fA-F]``);
-a standalone account id on a digest line still fails. Secrets and private
-paths are never allowlisted.
+A run is ignored only when the file and the pattern both match. On any
+``uv.lock`` (the root lock and ``evals/uaef/uv.lock``) the run must also sit
+inside a longer hex token (bounded by ``[0-9a-fA-F]``); a standalone account
+id on a digest line still fails. Secrets and private paths are never
+allowlisted.
 """
 
 import re
@@ -43,9 +44,10 @@ ALLOWLIST: tuple[tuple[str, re.Pattern[str]], ...] = (
     ),
     (
         "uv.lock",
-        # PyPI file URLs and sha256 digests. A twelve-digit run on these lines
-        # is ignored only when a hex character bounds it, so it is a slice of
-        # that token. A standalone account id on the same line still fails.
+        # PyPI file URLs and sha256 digests, in the root lock or a nested one
+        # (evals/uaef/uv.lock). A twelve-digit run on these lines is ignored
+        # only when a hex character bounds it, so it is a slice of that token.
+        # A standalone account id on the same line still fails.
         re.compile(r"files\.pythonhosted\.org|sha256:"),
     ),
 )
@@ -94,10 +96,15 @@ def mask_text(text: str) -> str:
 
 def account_id_ignored(rel: str, line: str, match: re.Match[str]) -> bool:
     for path, pattern in ALLOWLIST:
-        if path != rel or pattern.search(line) is None:
+        if pattern.search(line) is None:
             continue
-        if rel == "uv.lock":
+        if path == "uv.lock":
+            # The same rule covers every tracked lockfile, not only the root.
+            if Path(rel).name != "uv.lock":
+                continue
             return _part_of_longer_hex(line, match)
+        if path != rel:
+            continue
         return True
     return False
 

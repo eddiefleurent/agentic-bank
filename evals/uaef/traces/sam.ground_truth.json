@@ -1,0 +1,10 @@
+{
+  "expected_output": "The task completes with a decline because debt-to-income is over the cutoff.",
+  "expected_tool_calls": [],
+  "expected_arguments": {
+    "final_state": "completed",
+    "decision": "declined",
+    "reason": "dti"
+  },
+  "context_documents": []
+}

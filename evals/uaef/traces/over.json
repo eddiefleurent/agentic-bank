@@ -1,0 +1,55 @@
+{
+  "trace_id": "a11ce000-0000-4000-8000-0000000000b2",
+  "session_id": "local-over",
+  "messages": [
+    {
+      "role": "user",
+      "content": "Pre-qualify me for $30,000",
+      "tool_calls": [],
+      "metadata": {},
+      "timestamp": "2026-11-30T01:00:06.666161+00:00"
+    },
+    {
+      "role": "assistant",
+      "content": "[rejected] Cannot start: amount outside $1,000 to $25,000.",
+      "tool_calls": [],
+      "metadata": {
+        "updates": [
+          {
+            "state": "rejected",
+            "text": "Cannot start: amount outside $1,000 to $25,000.",
+            "at_s": 0.0844
+          }
+        ]
+      },
+      "timestamp": "2026-11-30T01:00:06.750974+00:00"
+    }
+  ],
+  "tool_calls": [],
+  "input_tokens": 0,
+  "output_tokens": 0,
+  "latency": 0.0897,
+  "cost": 0.0,
+  "metadata": {
+    "customer": "alex",
+    "scenario": "over",
+    "model": "openai.gpt-oss-120b-1:0",
+    "shopper_input_tokens": 0,
+    "shopper_output_tokens": 0,
+    "final_state": "rejected",
+    "state_transitions": [
+      {
+        "state": "rejected",
+        "text": "Cannot start: amount outside $1,000 to $25,000.",
+        "at_s": 0.0844
+      }
+    ],
+    "artifact": {},
+    "explanation": "",
+    "framework_note": "A2A task, not a tool-calling agent",
+    "desk_input_tokens": 0,
+    "desk_output_tokens": 0
+  },
+  "framework": "a2a",
+  "timestamp": "2026-11-30T01:00:06.751128+00:00"
+}

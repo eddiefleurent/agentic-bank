@@ -1,0 +1,11 @@
+[project]
+name = "agentic-bank-uaef-eval"
+version = "0.1.0"
+description = "Isolated UAEF scoring of three stub loan-desk traces. Not part of the Python 3.14 project."
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "uaef @ git+https://github.com/awslabs/uaef.git@524e57ab58e7f88101564919ee6b880b85f8159b",
+]
+
+[tool.uv]
+package = false

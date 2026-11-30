@@ -23,3 +23,7 @@ credentials
 plan.txt
 *.log
 build/
+
+# UAEF writes full result JSON here. One sample summary is committed.
+evals/uaef/results/*
+!evals/uaef/results/sample-summary.md

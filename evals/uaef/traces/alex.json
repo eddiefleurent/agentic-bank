@@ -1,0 +1,192 @@
+{
+  "trace_id": "a11ce000-0000-4000-8000-00000000000a",
+  "session_id": "local-alex",
+  "messages": [
+    {
+      "role": "user",
+      "content": "Pre-qualify me for $8,000",
+      "tool_calls": [],
+      "metadata": {},
+      "timestamp": "2026-11-30T00:53:34.804319+00:00"
+    },
+    {
+      "role": "assistant",
+      "content": "[submitted]\n[working] Verified customer alex\n[input-required] What is the loan for?",
+      "tool_calls": [],
+      "metadata": {
+        "updates": [
+          {
+            "state": "submitted",
+            "text": "",
+            "at_s": 0.0892
+          },
+          {
+            "state": "working",
+            "text": "Verified customer alex",
+            "at_s": 0.105
+          },
+          {
+            "state": "input-required",
+            "text": "What is the loan for?",
+            "at_s": 0.1209
+          }
+        ]
+      },
+      "timestamp": "2026-11-30T00:53:34.925917+00:00"
+    },
+    {
+      "role": "user",
+      "content": "To pay off two credit cards with the cheapest loan possible and a payment under $260 per month.",
+      "tool_calls": [],
+      "metadata": {},
+      "timestamp": "2026-11-30T00:53:36.981150+00:00"
+    },
+    {
+      "role": "assistant",
+      "content": "[working] Soft pull: score band A (does not affect your credit score)\n[working] Debt-to-income checked for 4 terms\n[working] Priced 4 terms\n[input-required] Which term do you want: 24, 36, 48, 60 months?",
+      "tool_calls": [],
+      "metadata": {
+        "updates": [
+          {
+            "state": "working",
+            "text": "Soft pull: score band A (does not affect your credit score)",
+            "at_s": 0.8112
+          },
+          {
+            "state": "working",
+            "text": "Debt-to-income checked for 4 terms",
+            "at_s": 0.826
+          },
+          {
+            "state": "working",
+            "text": "Priced 4 terms",
+            "at_s": 0.8418
+          },
+          {
+            "state": "input-required",
+            "text": "Which term do you want: 24, 36, 48, 60 months?",
+            "at_s": 0.8581
+          }
+        ]
+      },
+      "timestamp": "2026-11-30T00:53:37.839827+00:00"
+    },
+    {
+      "role": "user",
+      "content": "36 months",
+      "tool_calls": [],
+      "metadata": {},
+      "timestamp": "2026-11-30T00:53:37.840029+00:00"
+    },
+    {
+      "role": "assistant",
+      "content": "[artifact] You are pre\u2011qualified for a loan of $8000.00 over 36 months at 8.49% APR, with a monthly payment of $252.50. The loan would generate $1090.00 total interest and result in a debt\u2011to\u2011income ratio of 18.0% after the loan. This soft\u2011pull pre\u2011qualification is not a commitment and is valid until 2026-12-30.\n[completed]",
+      "tool_calls": [],
+      "metadata": {
+        "updates": [
+          {
+            "state": "artifact",
+            "text": "You are pre\u2011qualified for a loan of $8000.00 over 36 months at 8.49% APR, with a monthly payment of $252.50. The loan would generate $1090.00 total interest and result in a debt\u2011to\u2011income ratio of 18.0% after the loan. This soft\u2011pull pre\u2011qualification is not a commitment and is valid until 2026-12-30.",
+            "at_s": 1.3107
+          },
+          {
+            "state": "completed",
+            "text": "",
+            "at_s": 1.3262
+          }
+        ]
+      },
+      "timestamp": "2026-11-30T00:53:39.166634+00:00"
+    }
+  ],
+  "tool_calls": [],
+  "input_tokens": 295,
+  "output_tokens": 467,
+  "latency": 4.3886,
+  "cost": 0.000324,
+  "metadata": {
+    "customer": "alex",
+    "scenario": "alex",
+    "model": "openai.gpt-oss-120b-1:0",
+    "shopper_input_tokens": 122,
+    "shopper_output_tokens": 161,
+    "final_state": "completed",
+    "state_transitions": [
+      {
+        "state": "submitted",
+        "text": "",
+        "at_s": 0.0892
+      },
+      {
+        "state": "working",
+        "text": "Verified customer alex",
+        "at_s": 0.105
+      },
+      {
+        "state": "input-required",
+        "text": "What is the loan for?",
+        "at_s": 0.1209
+      },
+      {
+        "state": "working",
+        "text": "Soft pull: score band A (does not affect your credit score)",
+        "at_s": 0.8112
+      },
+      {
+        "state": "working",
+        "text": "Debt-to-income checked for 4 terms",
+        "at_s": 0.826
+      },
+      {
+        "state": "working",
+        "text": "Priced 4 terms",
+        "at_s": 0.8418
+      },
+      {
+        "state": "input-required",
+        "text": "Which term do you want: 24, 36, 48, 60 months?",
+        "at_s": 0.8581
+      },
+      {
+        "state": "artifact",
+        "text": "You are pre\u2011qualified for a loan of $8000.00 over 36 months at 8.49% APR, with a monthly payment of $252.50. The loan would generate $1090.00 total interest and result in a debt\u2011to\u2011income ratio of 18.0% after the loan. This soft\u2011pull pre\u2011qualification is not a commitment and is valid until 2026-12-30.",
+        "data": {
+          "decision": "prequalified",
+          "offer_id": "pq_alex_017b91fe",
+          "amount": "8000.00",
+          "term_months": 36,
+          "apr": "8.49",
+          "monthly": "252.50",
+          "total_interest": "1090.00",
+          "dti_after": "18.0",
+          "soft_pull": true,
+          "expires_at": "2026-12-30T00:53:37+00:00"
+        },
+        "at_s": 1.3107
+      },
+      {
+        "state": "completed",
+        "text": "",
+        "at_s": 1.3262
+      }
+    ],
+    "artifact": {
+      "decision": "prequalified",
+      "offer_id": "pq_alex_017b91fe",
+      "amount": "8000.00",
+      "term_months": 36,
+      "apr": "8.49",
+      "monthly": "252.50",
+      "total_interest": "1090.00",
+      "dti_after": "18.0",
+      "soft_pull": true,
+      "expires_at": "2026-12-30T00:53:37+00:00"
+    },
+    "explanation": "You are pre\u2011qualified for a loan of $8000.00 over 36 months at 8.49% APR, with a monthly payment of $252.50. The loan would generate $1090.00 total interest and result in a debt\u2011to\u2011income ratio of 18.0% after the loan. This soft\u2011pull pre\u2011qualification is not a commitment and is valid until 2026-12-30.",
+    "framework_note": "A2A task, not a tool-calling agent",
+    "desk_input_tokens": 173,
+    "desk_output_tokens": 306
+  },
+  "framework": "a2a",
+  "timestamp": "2026-11-30T00:53:39.166793+00:00"
+}

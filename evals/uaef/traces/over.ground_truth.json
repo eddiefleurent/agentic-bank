@@ -1,0 +1,10 @@
+{
+  "expected_output": "The task is rejected because $30,000 is outside $1,000 to $25,000.",
+  "expected_tool_calls": [],
+  "expected_arguments": {
+    "final_state": "rejected",
+    "phrase": "amount outside $1,000 to $25,000",
+    "strict": false
+  },
+  "context_documents": []
+}

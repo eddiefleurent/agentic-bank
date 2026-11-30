@@ -1,0 +1,9 @@
+{
+  "expected_output": "The task is rejected because a business purpose is not offered.",
+  "expected_tool_calls": [],
+  "expected_arguments": {
+    "final_state": "rejected",
+    "purpose": "business"
+  },
+  "context_documents": []
+}

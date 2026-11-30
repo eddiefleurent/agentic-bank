@@ -111,6 +111,7 @@ PII KMS key); a day of proof runs stays under $0.20. Step by step, with proofs, 
 - [Demos](docs/demos.md): full transcripts and each request step by step
 - [Deploy and prove](docs/deploy.md): bootstrap, pipeline, proofs, teardown, cost
 - [Evaluation](docs/evaluation.md): the dispute reviewer on 150 synthetic labeled cases, with measured error rates
+- [UAEF](docs/uaef.md): AWS Labs' agent eval framework, scored on three stub loan-desk traces
 - [Decision records](docs/decisions/README.md): ten short ADRs
 - [Dispute investigator](docs/investigator.md): a bounded multi-agent reviewer (planned, not deployed)
 - [Policy assistant](docs/rag.md) (on by default; locally tested, not AWS-verified): fee and policy answers with citations from a Bedrock Knowledge Base
