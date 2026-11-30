@@ -3,7 +3,7 @@
 Deterministic metrics run by default (no model spend). ``--judge`` adds three
 Converse judge metrics on Bedrock in us-east-1 (gpt-oss-120b, the desk's model).
 A metric with no score fails the run, whatever UAEF's own ``passed`` says.
-At most 3 traces and $0.50. Persistence to DynamoDB and S3 is off.
+At most 8 traces and $0.08 for the judge. Persistence to DynamoDB and S3 is off.
 """
 
 import argparse
@@ -20,13 +20,20 @@ os.environ.setdefault("AWS_DEFAULT_REGION", "us-east-1")
 HERE = Path(__file__).resolve().parent
 TRACES = HERE / "traces"
 RESULTS = HERE / "results"
-MAX_TRACES = 3
-MAX_CALLS = 9
-MAX_USD = 0.50
-# Same list prices the AML harness uses for this model, USD per million tokens.
-PRICE_IN = 0.15
-PRICE_OUT = 0.60
-JUDGE_MODEL = "openai.gpt-oss-120b-1:0"
+MAX_TRACES = 8
+MAX_CALLS = 24
+MAX_USD = 0.08
+# USD per million tokens. gpt-oss matches evals/aml/harness.py. Nova is the on-demand list.
+PRICES = {
+    "openai.gpt-oss-120b-1:0": (0.15, 0.60),
+    "amazon.nova-pro-v1:0": (0.80, 3.20),
+    "us.amazon.nova-pro-v1:0": (0.80, 3.20),
+    "amazon.nova-lite-v1:0": (0.06, 0.24),
+    "us.amazon.nova-lite-v1:0": (0.06, 0.24),
+    "amazon.nova-micro-v1:0": (0.035, 0.14),
+}
+PRICE_IN, PRICE_OUT = PRICES["amazon.nova-pro-v1:0"]
+JUDGE_MODEL = "amazon.nova-pro-v1:0"
 
 # Catalog rows whose Type is Deterministic. Several need data this desk does not have
 # (tool calls, tokens, a non-zero cost, a batch throughput); those come back not applicable.
@@ -158,7 +165,10 @@ def _facts(trace: Any, ground: Any) -> dict[str, bool]:
     text = " ".join(message.content for message in trace.messages)
     checks = {"final_state": trace.metadata.get("final_state") == ground.expected_arguments.get("final_state")}
     for key, value in ground.expected_arguments.items():
-        if key == "final_state":
+        if key in ("final_state", "strict", "note"):
+            continue
+        if key == "phrase":
+            checks[key] = str(value) in text
             continue
         if key == "purpose":
             checks[key] = str(value) in text
@@ -199,6 +209,7 @@ def _evaluate(name: str, trace: Any, ground: Any, judge: bool) -> dict[str, Any]
             "failures": judged.failures,
         },
         "facts": _facts(trace, ground),
+        "strict": ground.expected_arguments.get("strict", True) is not False,
     }
 
 
@@ -235,10 +246,16 @@ def _print(rows: list[dict[str, Any]], judge: bool) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Score loan-desk traces with UAEF.")
     parser.add_argument("--judge", action="store_true", help="add three Bedrock judge metrics")
-    parser.add_argument("--model", default=JUDGE_MODEL, help="Converse model id for --judge")
+    parser.add_argument("--judge-model", default=None, help="Converse model id (default Nova Pro)")
+    parser.add_argument("--model", default=None, help="alias for --judge-model")
     args = parser.parse_args()
+    model = args.judge_model or args.model or JUDGE_MODEL
+    global PRICE_IN, PRICE_OUT
+    if model not in PRICES:
+        raise SystemExit(f"no price for {model}; refusing to judge without a cost cap")
+    PRICE_IN, PRICE_OUT = PRICES[model]
     if args.judge:
-        os.environ["UAEF_JUDGE_MODEL"] = args.model
+        os.environ["UAEF_JUDGE_MODEL"] = model
         _watch_bedrock()
         from judge import install
         from uaef.metrics.registry import get_registry
@@ -250,7 +267,7 @@ def main() -> None:
     label = "judge" if args.judge else "deterministic"
     payload = {
         "mode": label,
-        "judge_model": args.model if args.judge else None,
+        "judge_model": model if args.judge else None,
         "judge_calls": USAGE["calls"],
         "judge_input_tokens": USAGE["input_tokens"],
         "judge_output_tokens": USAGE["output_tokens"],
@@ -265,7 +282,7 @@ def main() -> None:
         print(
             f"judge: {USAGE['calls']} calls, "
             f"{USAGE['input_tokens']} in / {USAGE['output_tokens']} out, "
-            f"${_cost():.4f} model {args.model}"
+            f"${_cost():.4f} model {model}"
         )
         missing = [line for row in rows for line in _missing_judge(row)]
         if missing:
@@ -273,8 +290,10 @@ def main() -> None:
             for line in missing:
                 print(line)
             failed = True
-    if any(not all(row["facts"].values()) for row in rows):
-        failed = True
+    for row in rows:
+        if row["strict"] and not all(row["facts"].values()):
+            print(f"FAIL {row['trace']} strict facts")
+            failed = True
     if failed:
         sys.exit(1)
 

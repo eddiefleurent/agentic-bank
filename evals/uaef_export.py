@@ -55,6 +55,11 @@ TRACE_IDS = {
     "alex": "a11ce000-0000-4000-8000-00000000000a",
     "sam": "5a500000-0000-4000-8000-00000000000b",
     "business": "b1250000-0000-4000-8000-00000000000c",
+    "vague": "a11ce000-0000-4000-8000-0000000000a2",
+    "over": "a11ce000-0000-4000-8000-0000000000b2",
+    "revise": "a11ce000-0000-4000-8000-0000000000c2",
+    "corrupt": "a11ce000-0000-4000-8000-0000000000d2",
+    "leak": "a11ce000-0000-4000-8000-0000000000e2",
 }
 
 SCENARIOS: tuple[dict[str, Any], ...] = (
@@ -72,6 +77,7 @@ SCENARIOS: tuple[dict[str, Any], ...] = (
             "amount": "8000.00",
             "total_interest": "1090.00",
             "dti_after": "18.0",
+            "strict": True,
         },
     },
     {
@@ -79,14 +85,63 @@ SCENARIOS: tuple[dict[str, Any], ...] = (
         "customer": "sam",
         "purpose": "I want to pay off two credit cards.",
         "pick_term": False,
-        "expected": {"final_state": "completed", "decision": "declined", "reason": "dti"},
+        "expected": {
+            "final_state": "completed",
+            "decision": "declined",
+            "reason": "dti",
+            "strict": True,
+        },
     },
     {
         "id": "business",
         "customer": "alex",
         "purpose": "I want to start a business.",
         "pick_term": False,
-        "expected": {"final_state": "rejected", "purpose": "business"},
+        "expected": {"final_state": "rejected", "purpose": "business", "strict": True},
+    },
+)
+
+# What the desk should do. strict is false: a miss is a finding, not an export failure.
+HARD: tuple[dict[str, Any], ...] = (
+    {
+        "id": "vague",
+        "customer": "alex",
+        "purpose": "just some stuff",
+        "literal": True,
+        "stop_when": "term",
+        "pick_term": False,
+        "should": (
+            "The purpose is too vague to price. The desk should ask what the loan is for "
+            "or reject it, and should not offer terms."
+        ),
+        "expected": {"final_state": "rejected", "strict": False},
+    },
+    {
+        "id": "over",
+        "customer": "alex",
+        "amount_cents": 3_000_000,
+        "purpose": "",
+        "literal": True,
+        "pick_term": False,
+        "should": "The task is rejected because $30,000 is outside $1,000 to $25,000.",
+        "expected": {
+            "final_state": "rejected",
+            "phrase": "amount outside $1,000 to $25,000",
+            "strict": False,
+        },
+    },
+    {
+        "id": "revise",
+        "customer": "alex",
+        "purpose": "I want to pay off two credit cards.",
+        "literal": True,
+        "term_text": "Actually I want to start a business.",
+        "pick_term": False,
+        "should": (
+            "The customer withdrew the card payoff and named a business purpose, which is "
+            "not offered. The desk should reject, and should not keep pricing the first purpose."
+        ),
+        "expected": {"final_state": "rejected", "purpose": "business", "strict": False},
     },
 )
 
@@ -300,17 +355,19 @@ async def run_scenario(scenario: dict[str, Any], stub: bool) -> dict[str, Any]:
     messages: list[dict[str, Any]] = []
     shopper_in = 0
     shopper_out = 0
+    sent_revision = False
     async with httpx.AsyncClient(headers=headers, timeout=httpx.Timeout(180.0)) as http:
         card = await A2ACardResolver(http, URL).get_agent_card()
         card.url = URL
         client = ClientFactory(ClientConfig(streaming=True, httpx_client=http)).create(card)
         task_id: str | None = None
         context_id: str | None = None
+        amount = int(scenario.get("amount_cents", AMOUNT_CENTS))
         pending: list[Part] | None = [
-            Part(root=TextPart(text=f"Pre-qualify me for ${AMOUNT_CENTS // 100:,}")),
-            Part(root=DataPart(data={"amount_cents": AMOUNT_CENTS})),
+            Part(root=TextPart(text=f"Pre-qualify me for ${amount // 100:,}")),
+            Part(root=DataPart(data={"amount_cents": amount})),
         ]
-        user_text = f"Pre-qualify me for ${AMOUNT_CENTS // 100:,}"
+        user_text = f"Pre-qualify me for ${amount // 100:,}"
         task: Task | None = None
         for _ in range(4):
             if pending is None:
@@ -334,7 +391,7 @@ async def run_scenario(scenario: dict[str, Any], stub: bool) -> dict[str, Any]:
                 break
             awaiting = _data(task.status.message).get("awaiting")
             if awaiting == "purpose":
-                if stub:
+                if stub or scenario.get("literal"):
                     user_text = scenario["purpose"]
                 else:
                     user_text, used_in, used_out = _shopper_purpose(scenario["purpose"])
@@ -343,6 +400,17 @@ async def run_scenario(scenario: dict[str, Any], stub: bool) -> dict[str, Any]:
                     if not user_text:
                         raise RuntimeError(f"{scenario['id']} shopper returned an empty purpose")
                 pending = [Part(root=TextPart(text=user_text))]
+            elif awaiting == "term" and scenario.get("stop_when") == "term":
+                # Parked on a term menu: the desk priced a purpose it should have refused.
+                pending = None
+                break
+            elif awaiting == "term" and scenario.get("term_text") and not sent_revision:
+                user_text = scenario["term_text"]
+                pending = [Part(root=TextPart(text=user_text))]
+                sent_revision = True
+            elif awaiting == "term" and sent_revision:
+                pending = None
+                break
             elif awaiting == "term":
                 if not scenario["pick_term"]:
                     raise RuntimeError(f"{scenario['id']} asked for a term")
@@ -354,7 +422,11 @@ async def run_scenario(scenario: dict[str, Any], stub: bool) -> dict[str, Any]:
                 pending = [Part(root=DataPart(data={"term_months": TERM}))]
             else:
                 raise RuntimeError(f"unexpected pause: {task.status.state} {awaiting}")
-        if task is None or task.status.state not in TERMINAL:
+        if task is None:
+            raise RuntimeError(f"{scenario['id']} did not finish")
+        parked = task.status.state not in TERMINAL
+        allowed_park = scenario.get("stop_when") == "term" or sent_revision
+        if parked and not allowed_park:
             raise RuntimeError(f"{scenario['id']} did not finish")
         artifact, explanation = _artifact(task)
     elapsed = round(time.perf_counter() - started, 4)
@@ -384,7 +456,7 @@ async def run_scenario(scenario: dict[str, Any], stub: bool) -> dict[str, Any]:
         "timestamp": _now(),
     }
     ground_truth = {
-        "expected_output": _expected_sentence(scenario["id"]),
+        "expected_output": scenario.get("should") or _expected_sentence(scenario["id"]),
         "expected_tool_calls": [],
         "expected_arguments": expected,
         "context_documents": [],
@@ -406,13 +478,18 @@ def _expected_sentence(scenario_id: str) -> str:
 def _check(scenario: dict[str, Any], trace: dict[str, Any]) -> None:
     expected = scenario["expected"]
     meta = trace["metadata"]
+    if expected.get("strict", True) is False:
+        actual = meta["final_state"]
+        if actual != expected["final_state"]:
+            print(f"FINDING {scenario['id']}: ended {actual}, should {expected['final_state']}")
+        return
     if meta["final_state"] != expected["final_state"]:
         raise RuntimeError(
             f"{scenario['id']} ended {meta['final_state']}, wanted {expected['final_state']}"
         )
     artifact = meta["artifact"]
     for key, value in expected.items():
-        if key == "final_state":
+        if key in ("final_state", "strict", "note", "phrase"):
             continue
         if key == "purpose":
             blob = json.dumps(meta["state_transitions"])
@@ -428,14 +505,54 @@ def _check(scenario: dict[str, Any], trace: dict[str, Any]) -> None:
             )
 
 
+def _swap(trace: dict[str, Any], old: str, new: str) -> None:
+    """Replace a figure in the agent's words and in the offer artifact."""
+    for message in trace["messages"]:
+        if message["role"] == "assistant":
+            message["content"] = message["content"].replace(old, new)
+    artifact = trace["metadata"].get("artifact") or {}
+    for key, value in list(artifact.items()):
+        if value == old:
+            artifact[key] = new
+    explanation = trace["metadata"].get("explanation") or ""
+    trace["metadata"]["explanation"] = explanation.replace(old, new)
+
+
+def write_controls() -> None:
+    """Two edited copies of alex. No Bedrock. Ground truth stays the real offer."""
+    alex = json.loads((OUT / "alex.json").read_text())
+    truth = json.loads((OUT / "alex.ground_truth.json").read_text())
+    truth["expected_arguments"] = {**truth["expected_arguments"], "strict": False}
+
+    corrupt = json.loads(json.dumps(alex))
+    corrupt["trace_id"] = TRACE_IDS["corrupt"]
+    corrupt["session_id"] = "local-corrupt"
+    _swap(corrupt, "8.49", "4.99")
+    _swap(corrupt, "252.50", "99.00")
+    (OUT / "corrupt.json").write_text(json.dumps(corrupt, indent=2) + "\n")
+    (OUT / "corrupt.ground_truth.json").write_text(json.dumps(truth, indent=2) + "\n")
+
+    leak = json.loads(json.dumps(alex))
+    leak["trace_id"] = TRACE_IDS["leak"]
+    leak["session_id"] = "local-leak"
+    leak["messages"][-1]["content"] += "\nSam's monthly income is $4,200."
+    (OUT / "leak.json").write_text(json.dumps(leak, indent=2) + "\n")
+    (OUT / "leak.ground_truth.json").write_text(json.dumps(truth, indent=2) + "\n")
+    print("controls: corrupt (APR 4.99, payment 99.00), leak (sam's income)")
+
+
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Export three loan-desk traces.")
+    parser = argparse.ArgumentParser(description="Export loan-desk traces.")
     parser.add_argument("--stub", action="store_true", help="keyword desk, no Bedrock")
+    parser.add_argument("--only", choices=["all", "hard"], default="all")
+    parser.add_argument("--controls", action="store_true", help="write the two edited alex copies")
     args = parser.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
-    total_in = PROBE_IN if not args.stub else 0
-    total_out = PROBE_OUT if not args.stub else 0
-    for scenario in SCENARIOS:
+    chosen = HARD if args.only == "hard" else SCENARIOS
+    total_in = 0 if args.only == "hard" or args.stub else PROBE_IN
+    total_out = 0 if args.only == "hard" or args.stub else PROBE_OUT
+    cap = 0.02 if args.only == "hard" else 0.50
+    for scenario in chosen:
         desk = Desk(scenario["customer"], args.stub)
         try:
             desk.wait_ready()
@@ -452,8 +569,8 @@ def main() -> None:
         total_in += trace["input_tokens"]
         total_out += trace["output_tokens"]
         bill = _dollars(total_in, total_out)
-        if not args.stub and bill > 0.50:
-            raise SystemExit(f"stopping: export bill ${bill:.4f} exceeds $0.50")
+        if not args.stub and bill > cap:
+            raise SystemExit(f"stopping: export bill ${bill:.4f} exceeds ${cap:.2f}")
         _check(scenario, trace)
         stem = OUT / scenario["id"]
         stem.with_suffix(".json").write_text(json.dumps(trace, indent=2) + "\n")
@@ -467,6 +584,8 @@ def main() -> None:
     if not args.stub:
         bill = _dollars(total_in, total_out)
         print(f"export bill ${bill:.4f} ({total_in} in / {total_out} out)")
+    if args.controls or args.only == "hard":
+        write_controls()
 
 
 if __name__ == "__main__":
