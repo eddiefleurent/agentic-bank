@@ -13,9 +13,10 @@
 # is not billed as CPU), so idle is about $0. Each case: ~9k gpt-oss tokens (~$0.002) + one
 # ApplyGuardrail call + a few seconds of Runtime. The S3 object is ~30 MB (cents per month).
 #
-# Before enabling (not done): build/investigator.zip from scripts/build_investigator.sh; the
-# workload boundary (infra/bootstrap) must allow s3:GetObject on the code bucket and logs under
-# /aws/bedrock-agentcore/runtimes/*, and the apply role must be able to create the bucket.
+# Before enabling (not done): build/investigator.zip from scripts/build_investigator.sh, and apply
+# infra/bootstrap first: its boundary now allows s3:GetObject on the code bucket and logs under
+# /aws/bedrock-agentcore/runtimes/*, its apply role may create the bucket, and its plan role may
+# read the zip object on refresh. The same bootstrap change covers the loan desk (loan_desk.tf).
 
 variable "investigator_enabled" {
   description = "Deploy the AgentCore Runtime investigator and point the review Lambda at it."
@@ -31,6 +32,9 @@ variable "investigator_zip" {
 
 locals {
   investigator = var.investigator_enabled ? 1 : 0
+  # The code bucket is shared: the investigator and the loan desk (loan_desk.tf) each put one zip
+  # in it, so it exists when either is enabled. Same resource names as before: no state moves.
+  agent_code_bucket = (var.investigator_enabled || var.loan_desk_enabled) ? 1 : 0
   # Built from names, not resource references: the data-reader trust lists the Runtime role, so a
   # reference back to the data-reader role would be a dependency cycle.
   data_reader_role_arn = "arn:aws:iam::${local.account}:role/agentic-bank-app-data-reader"
@@ -51,12 +55,12 @@ locals {
 
 # --- code bucket: private, versioned, the Runtime reads one object by version ---
 resource "aws_s3_bucket" "agent_code" {
-  count  = local.investigator
+  count  = local.agent_code_bucket
   bucket = "agentic-bank-agent-code-${local.account}"
 }
 
 resource "aws_s3_bucket_public_access_block" "agent_code" {
-  count                   = local.investigator
+  count                   = local.agent_code_bucket
   bucket                  = aws_s3_bucket.agent_code[0].id
   block_public_acls       = true
   block_public_policy     = true
@@ -65,7 +69,7 @@ resource "aws_s3_bucket_public_access_block" "agent_code" {
 }
 
 resource "aws_s3_bucket_versioning" "agent_code" {
-  count  = local.investigator
+  count  = local.agent_code_bucket
   bucket = aws_s3_bucket.agent_code[0].id
   versioning_configuration {
     status = "Enabled"

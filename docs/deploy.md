@@ -73,6 +73,9 @@ uv run python proofs/refund_cap.py
 uv run python proofs/aml_triage.py
 ```
 
+`proofs/a2a_loan_prequal.py` (the A2A loan desk, [a2a.md](a2a.md)) is written, not run: it needs the
+Runtime deployed (`loan_desk_enabled = true`, planned) and is not in the list above.
+
 The proofs write to the deployed stack (transfers, disputes, refunds), so balances drift from the
 seed values. The seeded charges are dated November 2026 and the dispute window is 120 days: to run
 the dispute proofs after February 2027, change the dates in `infra/app/data.tf` and recreate those

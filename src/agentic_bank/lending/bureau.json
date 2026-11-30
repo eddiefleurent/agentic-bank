@@ -1,0 +1,5 @@
+{
+  "alex": {"score": 752, "income_cents": 750000, "monthly_debt_cents": 110000},
+  "sam": {"score": 655, "income_cents": 420000, "monthly_debt_cents": 150000},
+  "jordan": {"score": 590, "income_cents": 380000, "monthly_debt_cents": 60000}
+}

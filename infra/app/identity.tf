@@ -59,6 +59,14 @@ resource "aws_cognito_resource_server" "bank" {
     scope_name        = "disputes"
     scope_description = "File and answer disputes about the customer's card charges"
   }
+  # Only the loan desk's Runtime authorizer asks for this one (loan_desk.tf), and only when enabled.
+  dynamic "scope" {
+    for_each = var.loan_desk_enabled ? ["prequal"] : []
+    content {
+      scope_name        = scope.value
+      scope_description = "Ask the underwriting agent for a loan pre-qualification"
+    }
+  }
 }
 
 # The customer's agent (Claude.ai custom connector). Confidential client: the owner hands the
@@ -71,12 +79,16 @@ resource "aws_cognito_user_pool_client" "agent" {
   generate_secret                      = true
   allowed_oauth_flows                  = ["code"] # code + PKCE; no implicit flow
   allowed_oauth_flows_user_pool_client = true
-  allowed_oauth_scopes                 = concat(["openid"], [for s in values(local.scopes) : s])
-  callback_urls                        = ["https://claude.ai/api/mcp/auth_callback"]
-  supported_identity_providers         = ["COGNITO"]
-  explicit_auth_flows                  = ["ALLOW_REFRESH_TOKEN_AUTH"]
-  prevent_user_existence_errors        = "ENABLED"
-  enable_token_revocation              = true
+  allowed_oauth_scopes = concat(
+    ["openid"],
+    [for s in values(local.scopes) : s],
+    var.loan_desk_enabled ? ["${local.stored_gateway_url}/prequal"] : [],
+  )
+  callback_urls                 = ["https://claude.ai/api/mcp/auth_callback"]
+  supported_identity_providers  = ["COGNITO"]
+  explicit_auth_flows           = ["ALLOW_REFRESH_TOKEN_AUTH"]
+  prevent_user_existence_errors = "ENABLED"
+  enable_token_revocation       = true
 
   # A stolen access token works for 15 minutes; the refresh token spares an MFA sign-in each time.
   access_token_validity  = 15

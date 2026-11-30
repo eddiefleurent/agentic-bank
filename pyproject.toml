@@ -30,6 +30,21 @@ investigator = [
     "pydantic>=2",
     "strands-agents>=1.64.0",
 ]
+# The loan desk (A2A server on AgentCore Runtime); scripts/build_loan_desk.sh vendors it.
+# a2a-sdk stays on 0.3 (wire format of AgentCore's A2A contract and of strands-agents).
+loan-desk = [
+    "a2a-sdk[http-server,sqlite]==0.3.26",
+    "bedrock-agentcore[a2a]==1.26.0",
+    "strands-agents==1.64.0",
+    "pydantic>=2",
+]
+# The customer's own agent (LangGraph); not bank code, never in a Runtime zip.
+shopper = [
+    "a2a-sdk[http-server]==0.3.26",
+    "httpx==0.28.1",
+    "langgraph==1.2.20",
+    "langchain-aws==1.9.2",
+]
 
 [tool.ruff]
 line-length = 100
@@ -50,5 +65,5 @@ pythonpath = ["."]  # the evals package lives outside src so it stays out of the
 extra-paths = ["scripts", "proofs"]
 
 [tool.uv]
-# The investigator (Strands, AgentCore Runtime) is a separate deployable; the Lambdas zip only src.
-default-groups = ["dev", "investigator"]
+# The investigator and loan desk (AgentCore Runtime) are separate deployables; the Lambdas zip only src.
+default-groups = ["dev", "investigator", "loan-desk", "shopper"]

@@ -185,13 +185,14 @@ data "aws_iam_policy_document" "plan" {
     ]
     resources = ["*"]
   }
-  # Refreshing aws_s3_object reads (HEAD/GET) the synthetic policy documents, so that one bucket is
-  # exempt from the object-read deny below. Nothing else outside state is readable.
+  # Refreshing aws_s3_object reads (HEAD/GET) the synthetic policy documents and the Runtime code
+  # zips, so those two buckets are exempt from the object-read deny below. Nothing else outside
+  # state is readable.
   statement {
     sid           = "NoObjectReadsOutsideState"
     effect        = "Deny"
     actions       = ["s3:GetObject", "s3:GetObjectVersion"]
-    not_resources = ["${aws_s3_bucket.state.arn}/*", local.kb_docs_objects]
+    not_resources = ["${aws_s3_bucket.state.arn}/*", local.kb_docs_objects, local.agent_code_objects]
   }
   # S3 Vectors metadata reads for refresh (not vector data: no GetVectors, QueryVectors, ListVectors).
   statement {
@@ -405,6 +406,12 @@ data "aws_iam_policy_document" "apply" {
     actions   = ["s3:*"]
     resources = [local.kb_docs_bucket, local.kb_docs_objects]
   }
+  # The Runtime code bucket (infra/app/investigator.tf): same reasoning as the docs bucket above.
+  statement {
+    sid       = "AgentCodeBucket"
+    actions   = ["s3:*"]
+    resources = [local.agent_code_bucket, local.agent_code_objects]
+  }
   statement {
     sid = "KnowledgeVectorStore"
     actions = [
@@ -456,9 +463,12 @@ locals {
   app_roles    = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/agentic-bank-app-*"
   boundary_arn = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:policy/agentic-bank-workload-boundary"
   # Policy assistant resources (names fixed in infra/app/knowledge.tf).
-  kb_docs_bucket   = "arn:aws:s3:::agentic-bank-kb-docs-${data.aws_caller_identity.current.account_id}"
-  kb_docs_objects  = "${local.kb_docs_bucket}/*"
-  kb_vector_bucket = "${format(local.arn_prefix, "s3vectors")}:bucket/agentic-bank-kb-vectors-${data.aws_caller_identity.current.account_id}"
+  kb_docs_bucket  = "arn:aws:s3:::agentic-bank-kb-docs-${data.aws_caller_identity.current.account_id}"
+  kb_docs_objects = "${local.kb_docs_bucket}/*"
+  # Runtime code zips (infra/app/investigator.tf, loan_desk.tf).
+  agent_code_bucket  = "arn:aws:s3:::agentic-bank-agent-code-${data.aws_caller_identity.current.account_id}"
+  agent_code_objects = "${local.agent_code_bucket}/*"
+  kb_vector_bucket   = "${format(local.arn_prefix, "s3vectors")}:bucket/agentic-bank-kb-vectors-${data.aws_caller_identity.current.account_id}"
 }
 
 data "aws_iam_policy_document" "boundary" {
@@ -561,6 +571,19 @@ data "aws_iam_policy_document" "boundary" {
     sid       = "AnalystUrl"
     actions   = ["lambda:InvokeFunctionUrl"]
     resources = ["${format(local.arn_prefix, "lambda")}:function:agentic-bank-*"]
+  }
+  # AgentCore Runtime agents (investigator, loan desk; infra/app/*.tf, planned). A Runtime logs to
+  # /aws/bedrock-agentcore/runtimes/* and reads its code zip from the agent-code bucket. Bedrock
+  # InvokeModel and bedrock-agentcore are already covered above.
+  statement {
+    sid       = "AgentRuntimeLogs"
+    actions   = ["logs:CreateLogGroup", "logs:CreateLogStream", "logs:PutLogEvents", "logs:DescribeLogStreams"]
+    resources = ["${format(local.arn_prefix, "logs")}:log-group:/aws/bedrock-agentcore/runtimes/*"]
+  }
+  statement {
+    sid       = "AgentCode"
+    actions   = ["s3:GetObject*"]
+    resources = [local.agent_code_objects]
   }
 }
 
