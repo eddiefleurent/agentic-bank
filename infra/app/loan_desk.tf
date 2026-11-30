@@ -188,5 +188,6 @@ resource "aws_ssm_parameter" "loan_desk_runtime_arn" {
 }
 
 output "loan_desk_runtime_arn" {
-  value = local.loan_desk == 1 ? aws_bedrockagentcore_agent_runtime.loan_desk[0].agent_runtime_arn : ""
+  # Not through local.loan_desk: it derives from an SSM parameter, so Terraform marks it sensitive.
+  value = try(aws_bedrockagentcore_agent_runtime.loan_desk[0].agent_runtime_arn, "")
 }
