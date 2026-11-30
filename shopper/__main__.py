@@ -23,7 +23,11 @@ def main() -> None:
 
 
 def _ask(prompt: str) -> int:
-    return int(input(prompt))
+    while True:  # "36 months" or a typo asks again; the bank's task stays parked meanwhile
+        digits = "".join(c for c in input(prompt) if c.isdigit())
+        if digits:
+            return int(digits)
+        print("Please type the number of months, e.g. 36.")
 
 
 if __name__ == "__main__":
