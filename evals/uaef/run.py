@@ -162,7 +162,10 @@ def _scores(result: Any) -> dict[str, Any]:
 def _facts(trace: Any, ground: Any) -> dict[str, bool]:
     """Our check, not a UAEF metric: the artifact against the written expected facts."""
     artifact = trace.metadata.get("artifact") or {}
-    text = " ".join(message.content for message in trace.messages)
+    from uaef.models.message import MessageRole
+
+    # Only the desk's words count as evidence: a customer naming the purpose proves nothing.
+    text = " ".join(m.content for m in trace.messages if m.role == MessageRole.ASSISTANT)
     checks = {"final_state": trace.metadata.get("final_state") == ground.expected_arguments.get("final_state")}
     for key, value in ground.expected_arguments.items():
         if key in ("final_state", "strict", "note"):

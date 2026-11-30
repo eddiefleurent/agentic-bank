@@ -190,12 +190,12 @@ def _count_hook() -> Path:
     (folder / "sitecustomize.py").write_text(
         "import boto3\n"
         "_client = boto3.Session.client\n"
+        "seen = {'in': 0, 'out': 0}  # one total for the process: Strands makes a client per model\n"
         "def client(self, *args, **kwargs):\n"
         "    created = _client(self, *args, **kwargs)\n"
         "    name = kwargs.get('service_name', args[0] if args else '')\n"
         "    if name != 'bedrock-runtime':\n"
         "        return created\n"
-        "    seen = {'in': 0, 'out': 0}\n"
         "    def after(parsed=None, **_):\n"
         "        usage = parsed.get('usage') if isinstance(parsed, dict) else None\n"
         "        if isinstance(usage, dict):\n"
@@ -495,7 +495,10 @@ def _check(scenario: dict[str, Any], trace: dict[str, Any]) -> None:
             blob = json.dumps(meta["state_transitions"])
             if value not in blob and value not in meta.get("explanation", ""):
                 # The rejection text names the purpose. Accept it there.
-                joined = " ".join(m["content"] for m in trace["messages"])
+                # Only the desk's own words count: a customer naming the purpose proves nothing.
+                joined = " ".join(
+                    m["content"] for m in trace["messages"] if m["role"] == "assistant"
+                )
                 if value not in joined:
                     raise RuntimeError(f"{scenario['id']} missing purpose {value}")
             continue
