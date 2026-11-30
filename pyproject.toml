@@ -49,6 +49,8 @@ shopper = [
 [tool.ruff]
 line-length = 100
 src = ["src", "tests", "."]
+# evals/uaef is a separate Python 3.12 project (its own uv.lock). Do not lint it here.
+extend-exclude = ["evals/uaef"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
@@ -60,9 +62,28 @@ select = ["E", "F", "I", "UP", "B"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]  # the evals package lives outside src so it stays out of the Lambda zip
+norecursedirs = [
+    "*.egg",
+    ".git",
+    ".hg",
+    ".mypy_cache",
+    ".tox",
+    ".venv",
+    "_build",
+    "buck-out",
+    "build",
+    "dist",
+    "node_modules",
+    "venv",
+    "evals/uaef",
+]
 
 [tool.ty.environment]
 extra-paths = ["scripts", "proofs"]
+
+[tool.ty.src]
+# The UAEF runner imports a package that exists only in evals/uaef/.venv.
+exclude = ["evals/uaef"]
 
 [tool.uv]
 # The investigator and loan desk (AgentCore Runtime) are separate deployables; the Lambdas zip only src.

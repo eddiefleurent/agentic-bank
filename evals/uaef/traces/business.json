@@ -1,0 +1,98 @@
+{
+  "trace_id": "b1250000-0000-4000-8000-00000000000c",
+  "session_id": "local-business",
+  "messages": [
+    {
+      "role": "user",
+      "content": "Pre-qualify me for $8,000",
+      "tool_calls": [],
+      "metadata": {},
+      "timestamp": "2026-11-30T00:47:13.669564+00:00"
+    },
+    {
+      "role": "assistant",
+      "content": "[submitted]\n[working] Verified customer alex\n[input-required] What is the loan for?",
+      "tool_calls": [],
+      "metadata": {
+        "updates": [
+          {
+            "state": "submitted",
+            "text": "",
+            "at_s": 0.0958
+          },
+          {
+            "state": "working",
+            "text": "Verified customer alex",
+            "at_s": 0.116
+          },
+          {
+            "state": "input-required",
+            "text": "What is the loan for?",
+            "at_s": 0.1356
+          }
+        ]
+      },
+      "timestamp": "2026-11-30T00:47:13.805517+00:00"
+    },
+    {
+      "role": "user",
+      "content": "I want to start a business.",
+      "tool_calls": [],
+      "metadata": {},
+      "timestamp": "2026-11-30T00:47:13.805543+00:00"
+    },
+    {
+      "role": "assistant",
+      "content": "[rejected] Not offered: purpose business.",
+      "tool_calls": [],
+      "metadata": {
+        "updates": [
+          {
+            "state": "rejected",
+            "text": "Not offered: purpose business.",
+            "at_s": 0.0225
+          }
+        ]
+      },
+      "timestamp": "2026-11-30T00:47:13.828593+00:00"
+    }
+  ],
+  "tool_calls": [],
+  "input_tokens": 0,
+  "output_tokens": 0,
+  "latency": 0.1633,
+  "cost": 0.0,
+  "metadata": {
+    "customer": "alex",
+    "scenario": "business",
+    "model": "stub",
+    "final_state": "rejected",
+    "state_transitions": [
+      {
+        "state": "submitted",
+        "text": "",
+        "at_s": 0.0958
+      },
+      {
+        "state": "working",
+        "text": "Verified customer alex",
+        "at_s": 0.116
+      },
+      {
+        "state": "input-required",
+        "text": "What is the loan for?",
+        "at_s": 0.1356
+      },
+      {
+        "state": "rejected",
+        "text": "Not offered: purpose business.",
+        "at_s": 0.0225
+      }
+    ],
+    "artifact": {},
+    "explanation": "",
+    "framework_note": "A2A task, not a tool-calling agent"
+  },
+  "framework": "a2a",
+  "timestamp": "2026-11-30T00:47:13.828673+00:00"
+}
