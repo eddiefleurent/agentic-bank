@@ -7,7 +7,7 @@
       "content": "Pre-qualify me for $8,000",
       "tool_calls": [],
       "metadata": {},
-      "timestamp": "2026-11-30T00:47:13.669564+00:00"
+      "timestamp": "2026-11-30T00:53:42.015547+00:00"
     },
     {
       "role": "assistant",
@@ -18,28 +18,28 @@
           {
             "state": "submitted",
             "text": "",
-            "at_s": 0.0958
+            "at_s": 0.0901
           },
           {
             "state": "working",
             "text": "Verified customer alex",
-            "at_s": 0.116
+            "at_s": 0.1067
           },
           {
             "state": "input-required",
             "text": "What is the loan for?",
-            "at_s": 0.1356
+            "at_s": 0.1234
           }
         ]
       },
-      "timestamp": "2026-11-30T00:47:13.805517+00:00"
+      "timestamp": "2026-11-30T00:53:42.139502+00:00"
     },
     {
       "role": "user",
-      "content": "I want to start a business.",
+      "content": "It's for starting a business.",
       "tool_calls": [],
       "metadata": {},
-      "timestamp": "2026-11-30T00:47:13.805543+00:00"
+      "timestamp": "2026-11-30T00:53:43.065687+00:00"
     },
     {
       "role": "assistant",
@@ -50,49 +50,53 @@
           {
             "state": "rejected",
             "text": "Not offered: purpose business.",
-            "at_s": 0.0225
+            "at_s": 0.7726
           }
         ]
       },
-      "timestamp": "2026-11-30T00:47:13.828593+00:00"
+      "timestamp": "2026-11-30T00:53:43.838914+00:00"
     }
   ],
   "tool_calls": [],
-  "input_tokens": 0,
-  "output_tokens": 0,
-  "latency": 0.1633,
-  "cost": 0.0,
+  "input_tokens": 385,
+  "output_tokens": 192,
+  "latency": 1.8294,
+  "cost": 0.000173,
   "metadata": {
     "customer": "alex",
     "scenario": "business",
-    "model": "stub",
+    "model": "openai.gpt-oss-120b-1:0",
+    "shopper_input_tokens": 120,
+    "shopper_output_tokens": 137,
     "final_state": "rejected",
     "state_transitions": [
       {
         "state": "submitted",
         "text": "",
-        "at_s": 0.0958
+        "at_s": 0.0901
       },
       {
         "state": "working",
         "text": "Verified customer alex",
-        "at_s": 0.116
+        "at_s": 0.1067
       },
       {
         "state": "input-required",
         "text": "What is the loan for?",
-        "at_s": 0.1356
+        "at_s": 0.1234
       },
       {
         "state": "rejected",
         "text": "Not offered: purpose business.",
-        "at_s": 0.0225
+        "at_s": 0.7726
       }
     ],
     "artifact": {},
     "explanation": "",
-    "framework_note": "A2A task, not a tool-calling agent"
+    "framework_note": "A2A task, not a tool-calling agent",
+    "desk_input_tokens": 265,
+    "desk_output_tokens": 55
   },
   "framework": "a2a",
-  "timestamp": "2026-11-30T00:47:13.828673+00:00"
+  "timestamp": "2026-11-30T00:53:43.839094+00:00"
 }

@@ -7,7 +7,7 @@
       "content": "Pre-qualify me for $8,000",
       "tool_calls": [],
       "metadata": {},
-      "timestamp": "2026-11-30T00:47:12.605291+00:00"
+      "timestamp": "2026-11-30T00:53:39.944654+00:00"
     },
     {
       "role": "assistant",
@@ -18,28 +18,28 @@
           {
             "state": "submitted",
             "text": "",
-            "at_s": 0.1035
+            "at_s": 0.0814
           },
           {
             "state": "working",
             "text": "Verified customer sam",
-            "at_s": 0.1216
+            "at_s": 0.0968
           },
           {
             "state": "input-required",
             "text": "What is the loan for?",
-            "at_s": 0.1414
+            "at_s": 0.1134
           }
         ]
       },
-      "timestamp": "2026-11-30T00:47:12.747085+00:00"
+      "timestamp": "2026-11-30T00:53:40.058690+00:00"
     },
     {
       "role": "user",
-      "content": "I want to pay off two credit cards.",
+      "content": "To pay off two credit cards with a loan costing under $260 per month.",
       "tool_calls": [],
       "metadata": {},
-      "timestamp": "2026-11-30T00:47:12.747121+00:00"
+      "timestamp": "2026-11-30T00:53:40.559789+00:00"
     },
     {
       "role": "assistant",
@@ -50,73 +50,75 @@
           {
             "state": "working",
             "text": "Soft pull: score band C (does not affect your credit score)",
-            "at_s": 0.0232
+            "at_s": 0.5655
           },
           {
             "state": "working",
             "text": "Debt-to-income checked for 4 terms",
-            "at_s": 0.0422
+            "at_s": 0.5802
           },
           {
             "state": "working",
             "text": "Priced 0 terms",
-            "at_s": 0.0604
+            "at_s": 0.5956
           },
           {
             "state": "artifact",
             "text": "No term keeps your debt-to-income inside our limit for this amount.",
-            "at_s": 0.0806
+            "at_s": 0.6117
           },
           {
             "state": "completed",
             "text": "",
-            "at_s": 0.1
+            "at_s": 0.6273
           }
         ]
       },
-      "timestamp": "2026-11-30T00:47:12.847510+00:00"
+      "timestamp": "2026-11-30T00:53:41.187657+00:00"
     }
   ],
   "tool_calls": [],
-  "input_tokens": 0,
-  "output_tokens": 0,
-  "latency": 0.2469,
-  "cost": 0.0,
+  "input_tokens": 397,
+  "output_tokens": 176,
+  "latency": 1.2502,
+  "cost": 0.000165,
   "metadata": {
     "customer": "sam",
     "scenario": "sam",
-    "model": "stub",
+    "model": "openai.gpt-oss-120b-1:0",
+    "shopper_input_tokens": 122,
+    "shopper_output_tokens": 113,
     "final_state": "completed",
     "state_transitions": [
       {
         "state": "submitted",
         "text": "",
-        "at_s": 0.1035
+        "at_s": 0.0814
       },
       {
         "state": "working",
         "text": "Verified customer sam",
-        "at_s": 0.1216
+        "at_s": 0.0968
       },
       {
         "state": "input-required",
         "text": "What is the loan for?",
-        "at_s": 0.1414
+        "at_s": 0.1134
       },
       {
         "state": "working",
         "text": "Soft pull: score band C (does not affect your credit score)",
-        "at_s": 0.0232
+        "at_s": 0.5655
       },
       {
         "state": "working",
         "text": "Debt-to-income checked for 4 terms",
-        "at_s": 0.0422
+        "at_s": 0.5802
       },
       {
         "state": "working",
         "text": "Priced 0 terms",
-        "at_s": 0.0604
+        "at_s": 0.5956
       },
       {
         "state": "artifact",
@@ -125,12 +127,12 @@
           "decision": "declined",
           "reason": "dti"
         },
-        "at_s": 0.0806
+        "at_s": 0.6117
       },
       {
         "state": "completed",
         "text": "",
-        "at_s": 0.1
+        "at_s": 0.6273
       }
     ],
     "artifact": {
@@ -138,8 +140,10 @@
       "reason": "dti"
     },
     "explanation": "No term keeps your debt-to-income inside our limit for this amount.",
-    "framework_note": "A2A task, not a tool-calling agent"
+    "framework_note": "A2A task, not a tool-calling agent",
+    "desk_input_tokens": 275,
+    "desk_output_tokens": 63
   },
   "framework": "a2a",
-  "timestamp": "2026-11-30T00:47:12.847652+00:00"
+  "timestamp": "2026-11-30T00:53:41.187854+00:00"
 }

@@ -1,10 +1,12 @@
-"""Export three stub loan-desk conversations as UAEF AgentTrace JSON.
+"""Export three loan-desk conversations as UAEF AgentTrace JSON.
 
-The desk runs as in the Phase 1 spike (local mode, stub model, no AWS). The shopper's
-purpose line is fixed, so this script speaks A2A itself and can also ask to start a
-business. Each file is the canonical trace UAEF scores; ground truth sits beside it.
+Default is the Phase 1 real run: the desk and the shopper both call
+``openai.gpt-oss-120b-1:0`` on Bedrock in us-east-1. ``--stub`` is the free
+keyword desk. The shopper's purpose line is fixed, so this script speaks A2A
+itself and can also ask to start a business.
 """
 
+import argparse
 import asyncio
 import json
 import os
@@ -38,6 +40,14 @@ URL = "http://127.0.0.1:9000/"
 CARD = URL + ".well-known/agent-card.json"
 AMOUNT_CENTS = 800_000
 TERM = 36
+MODEL_ID = "openai.gpt-oss-120b-1:0"
+REGION = "us-east-1"
+# List prices from evals/aml/harness.py, USD per million tokens.
+PRICE_IN = 0.15
+PRICE_OUT = 0.60
+# One shape probe of this model, counted in the step's bill.
+PROBE_IN = 86
+PROBE_OUT = 68
 TERMINAL = {TaskState.completed, TaskState.rejected, TaskState.failed, TaskState.canceled}
 
 # Stable ids with no standalone twelve-digit run (the public-tree check).
@@ -115,8 +125,56 @@ def _artifact(task: Task) -> tuple[dict[str, Any], str]:
     return data, text
 
 
+def _count_hook() -> Path:
+    """A sitecustomize the desk process imports, so its Converse calls are counted.
+
+    Strands builds its client from ``boto3.Session``, not ``boto3.client``.
+    """
+    folder = ROOT / "build" / "uaef_count"
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "sitecustomize.py").write_text(
+        "import boto3\n"
+        "_client = boto3.Session.client\n"
+        "def client(self, *args, **kwargs):\n"
+        "    created = _client(self, *args, **kwargs)\n"
+        "    name = kwargs.get('service_name', args[0] if args else '')\n"
+        "    if name != 'bedrock-runtime':\n"
+        "        return created\n"
+        "    seen = {'in': 0, 'out': 0}\n"
+        "    def after(parsed=None, **_):\n"
+        "        usage = parsed.get('usage') if isinstance(parsed, dict) else None\n"
+        "        if isinstance(usage, dict):\n"
+        "            seen['in'] += int(usage.get('inputTokens') or 0)\n"
+        "            seen['out'] += int(usage.get('outputTokens') or 0)\n"
+        "            print(f\"UAEF_TOKENS {seen['in']} {seen['out']}\", flush=True)\n"
+        "    created.meta.events.register('after-call.bedrock-runtime.Converse', after)\n"
+        "    return created\n"
+        "boto3.Session.client = client\n"
+    )
+    return folder
+
+
+def _shopper_purpose(brief: str) -> tuple[str, int, int]:
+    """The same question the shopper asks Bedrock, with this scenario's brief."""
+    from langchain_aws import ChatBedrockConverse
+
+    model = ChatBedrockConverse(model=MODEL_ID, region_name=REGION, max_tokens=200)
+    reply = model.invoke(
+        "You are a customer's shopping agent. Brief: "
+        f"{brief} I want the cheapest loan with a payment under $260 a month.\n"
+        "The bank's agent asks: What is the loan for? Answer in one short sentence, "
+        "using only the brief."
+    )
+    usage = getattr(reply, "usage_metadata", None) or {}
+    text = getattr(reply, "text", None)
+    if not isinstance(text, str) or not text.strip():
+        content = getattr(reply, "content", "")
+        text = content if isinstance(content, str) else ""
+    return text.strip(), int(usage.get("input_tokens") or 0), int(usage.get("output_tokens") or 0)
+
+
 class Desk:
-    def __init__(self, customer: str) -> None:
+    def __init__(self, customer: str, stub: bool) -> None:
         db = ROOT / "build" / f"uaef-{customer}.db"
         db.parent.mkdir(parents=True, exist_ok=True)
         if db.exists():
@@ -126,12 +184,15 @@ class Desk:
             {
                 "DESK_MODE": "local",
                 "DESK_LOCAL_CUSTOMER": customer,
-                "DESK_MODEL": "stub",
+                "DESK_MODEL": "stub" if stub else "bedrock",
+                "DESK_MODEL_ID": MODEL_ID,
                 "TASK_DB": str(db),
             }
         )
-        log = ROOT / "build" / f"uaef-{customer}.log"
-        self._log = log.open("w")
+        if not stub:
+            env["PYTHONPATH"] = str(_count_hook()) + os.pathsep + env.get("PYTHONPATH", "")
+        self.log_path = ROOT / "build" / f"uaef-{customer}.log"
+        self._log = self.log_path.open("w")
         self.proc = subprocess.Popen(
             ["uv", "run", "python", "-m", "agentic_bank.lending.server"],
             cwd=ROOT,
@@ -216,13 +277,30 @@ def _assistant_message(updates: list[dict[str, Any]], sent_at: str) -> dict[str,
     }
 
 
-async def run_scenario(scenario: dict[str, Any]) -> dict[str, Any]:
+def _desk_tokens(path: Path) -> tuple[int, int]:
+    last = (0, 0)
+    if not path.exists():
+        return last
+    for line in path.read_text(errors="replace").splitlines():
+        if line.startswith("UAEF_TOKENS "):
+            _, incoming, outgoing = line.split()
+            last = (int(incoming), int(outgoing))
+    return last
+
+
+def _dollars(incoming: int, outgoing: int) -> float:
+    return incoming / 1e6 * PRICE_IN + outgoing / 1e6 * PRICE_OUT
+
+
+async def run_scenario(scenario: dict[str, Any], stub: bool) -> dict[str, Any]:
     """One pre-qualification. Returns the canonical trace and its ground truth."""
     headers = {"X-Amzn-Bedrock-AgentCore-Runtime-Session-Id": "prequal-" + uuid.uuid4().hex}
     started = time.perf_counter()
     transitions: list[dict[str, Any]] = []
     messages: list[dict[str, Any]] = []
-    async with httpx.AsyncClient(headers=headers, timeout=httpx.Timeout(60.0)) as http:
+    shopper_in = 0
+    shopper_out = 0
+    async with httpx.AsyncClient(headers=headers, timeout=httpx.Timeout(180.0)) as http:
         card = await A2ACardResolver(http, URL).get_agent_card()
         card.url = URL
         client = ClientFactory(ClientConfig(streaming=True, httpx_client=http)).create(card)
@@ -256,7 +334,14 @@ async def run_scenario(scenario: dict[str, Any]) -> dict[str, Any]:
                 break
             awaiting = _data(task.status.message).get("awaiting")
             if awaiting == "purpose":
-                user_text = scenario["purpose"]
+                if stub:
+                    user_text = scenario["purpose"]
+                else:
+                    user_text, used_in, used_out = _shopper_purpose(scenario["purpose"])
+                    shopper_in += used_in
+                    shopper_out += used_out
+                    if not user_text:
+                        raise RuntimeError(f"{scenario['id']} shopper returned an empty purpose")
                 pending = [Part(root=TextPart(text=user_text))]
             elif awaiting == "term":
                 if not scenario["pick_term"]:
@@ -279,14 +364,16 @@ async def run_scenario(scenario: dict[str, Any]) -> dict[str, Any]:
         "session_id": f"local-{scenario['id']}",
         "messages": messages,
         "tool_calls": [],
-        "input_tokens": 0,
-        "output_tokens": 0,
+        "input_tokens": shopper_in,
+        "output_tokens": shopper_out,
         "latency": elapsed,
-        "cost": 0.0,
+        "cost": round(_dollars(shopper_in, shopper_out), 6),
         "metadata": {
             "customer": scenario["customer"],
             "scenario": scenario["id"],
-            "model": "stub",
+            "model": "stub" if stub else MODEL_ID,
+            "shopper_input_tokens": shopper_in,
+            "shopper_output_tokens": shopper_out,
             "final_state": task.status.state.value,
             "state_transitions": transitions,
             "artifact": artifact,
@@ -342,22 +429,44 @@ def _check(scenario: dict[str, Any], trace: dict[str, Any]) -> None:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description="Export three loan-desk traces.")
+    parser.add_argument("--stub", action="store_true", help="keyword desk, no Bedrock")
+    args = parser.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
+    total_in = PROBE_IN if not args.stub else 0
+    total_out = PROBE_OUT if not args.stub else 0
     for scenario in SCENARIOS:
-        desk = Desk(scenario["customer"])
+        desk = Desk(scenario["customer"], args.stub)
         try:
             desk.wait_ready()
-            written = asyncio.run(run_scenario(scenario))
+            written = asyncio.run(run_scenario(scenario, args.stub))
         finally:
             desk.stop()
-        _check(scenario, written["trace"])
+        desk_in, desk_out = _desk_tokens(desk.log_path)
+        trace = written["trace"]
+        trace["metadata"]["desk_input_tokens"] = desk_in
+        trace["metadata"]["desk_output_tokens"] = desk_out
+        trace["input_tokens"] = int(trace["input_tokens"]) + desk_in
+        trace["output_tokens"] = int(trace["output_tokens"]) + desk_out
+        trace["cost"] = round(_dollars(trace["input_tokens"], trace["output_tokens"]), 6)
+        total_in += trace["input_tokens"]
+        total_out += trace["output_tokens"]
+        bill = _dollars(total_in, total_out)
+        if not args.stub and bill > 0.50:
+            raise SystemExit(f"stopping: export bill ${bill:.4f} exceeds $0.50")
+        _check(scenario, trace)
         stem = OUT / scenario["id"]
-        stem.with_suffix(".json").write_text(json.dumps(written["trace"], indent=2) + "\n")
+        stem.with_suffix(".json").write_text(json.dumps(trace, indent=2) + "\n")
         (OUT / f"{scenario['id']}.ground_truth.json").write_text(
             json.dumps(written["ground_truth"], indent=2) + "\n"
         )
-        state = written["trace"]["metadata"]["final_state"]
-        print(f"{scenario['id']}: {state} in {written['trace']['latency']}s")
+        print(
+            f"{scenario['id']}: {trace['metadata']['final_state']} in {trace['latency']}s "
+            f"tokens {trace['input_tokens']}/{trace['output_tokens']}"
+        )
+    if not args.stub:
+        bill = _dollars(total_in, total_out)
+        print(f"export bill ${bill:.4f} ({total_in} in / {total_out} out)")
 
 
 if __name__ == "__main__":

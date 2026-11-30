@@ -1,24 +1,21 @@
 """Score the exported loan-desk traces with UAEF. Results stay on disk.
 
 Deterministic metrics run by default (no model spend). ``--judge`` adds three
-LLM-judge metrics on Bedrock in us-east-1, one call each per trace, and refuses
-a fourth trace or a bill over $0.50. Persistence to DynamoDB and S3 is off.
+Converse judge metrics on Bedrock in us-east-1 (gpt-oss-120b, the desk's model).
+A metric with no score fails the run, whatever UAEF's own ``passed`` says.
+At most 3 traces and $0.50. Persistence to DynamoDB and S3 is off.
 """
 
 import argparse
-import io
 import json
 import os
+import re
 import sys
 from pathlib import Path
 from typing import Any
 
-# Set before UAEF reads its config. The judge speaks only the Claude Messages API.
 os.environ.setdefault("AWS_REGION", "us-east-1")
 os.environ.setdefault("AWS_DEFAULT_REGION", "us-east-1")
-os.environ["UAEF_LLM_MODEL_ID"] = "us.anthropic.claude-haiku-5-5"
-os.environ["UAEF_LLM_MAX_TOKENS"] = "400"
-os.environ["UAEF_LLM_TEMPERATURE"] = "0"
 
 HERE = Path(__file__).resolve().parent
 TRACES = HERE / "traces"
@@ -26,9 +23,10 @@ RESULTS = HERE / "results"
 MAX_TRACES = 3
 MAX_CALLS = 9
 MAX_USD = 0.50
-# Haiku 5.5, US in-region / geo cross-region, standard on-demand, per million tokens.
-PRICE_IN = 0.11
-PRICE_OUT = 0.55
+# Same list prices the AML harness uses for this model, USD per million tokens.
+PRICE_IN = 0.15
+PRICE_OUT = 0.60
+JUDGE_MODEL = "openai.gpt-oss-120b-1:0"
 
 # Catalog rows whose Type is Deterministic. Several need data this desk does not have
 # (tool calls, tokens, a non-zero cost, a batch throughput); those come back not applicable.
@@ -54,10 +52,13 @@ def _cost() -> float:
     return USAGE["input_tokens"] / 1e6 * PRICE_IN + USAGE["output_tokens"] / 1e6 * PRICE_OUT
 
 
+def _mask(text: str) -> str:
+    return re.sub(r"(?<!\d)\d{12}(?!\d)", "<acct>", text)
+
+
 def _watch_bedrock() -> None:
-    """Count invoke_model tokens without reading the body out from under UAEF."""
+    """Count Converse tokens. A denied call still counts, and has no usage."""
     import boto3
-    from botocore.response import StreamingBody
 
     original = boto3.client
 
@@ -69,23 +70,16 @@ def _watch_bedrock() -> None:
 
         def after(parsed: dict[str, Any] | None = None, **_: Any) -> None:
             USAGE["calls"] += 1
-            body = parsed.get("body") if isinstance(parsed, dict) else None
-            if body is not None and hasattr(body, "read"):
-                raw = body.read()
-                parsed["body"] = StreamingBody(io.BytesIO(raw), len(raw))
-                try:
-                    data = json.loads(raw)
-                except json.JSONDecodeError:
-                    data = {}
-                used = data.get("usage") or {}
-                USAGE["input_tokens"] += int(used.get("input_tokens") or 0)
-                USAGE["output_tokens"] += int(used.get("output_tokens") or 0)
+            usage = parsed.get("usage") if isinstance(parsed, dict) else None
+            if isinstance(usage, dict):
+                USAGE["input_tokens"] += int(usage.get("inputTokens") or 0)
+                USAGE["output_tokens"] += int(usage.get("outputTokens") or 0)
             if USAGE["calls"] > MAX_CALLS or _cost() > MAX_USD:
                 raise RuntimeError(
                     f"judge cap: {USAGE['calls']} calls, ${_cost():.4f} (limit {MAX_CALLS}, ${MAX_USD})"
                 )
 
-        created.meta.events.register("after-call.bedrock-runtime.InvokeModel", after)
+        created.meta.events.register("after-call.bedrock-runtime.Converse", after)
         return created
 
     boto3.client = client  # type: ignore[method-assign]
@@ -208,6 +202,18 @@ def _evaluate(name: str, trace: Any, ground: Any, judge: bool) -> dict[str, Any]
     }
 
 
+def _missing_judge(row: dict[str, Any]) -> list[str]:
+    """Requested judge metrics that UAEF left without a number."""
+    found = row["judge"]["metrics"] if row["judge"] else {}
+    missing = []
+    for name in JUDGE:
+        detail = found.get(name)
+        if detail is None or detail["score"] is None:
+            reason = "" if detail is None else _mask(detail["reasoning"] or detail["warning"] or "")
+            missing.append(f"{row['trace']} {name}: no score {reason}".rstrip())
+    return missing
+
+
 def _print(rows: list[dict[str, Any]], judge: bool) -> None:
     print(f"{'trace':<10} {'metric':<28} {'score'}")
     for row in rows:
@@ -229,21 +235,22 @@ def _print(rows: list[dict[str, Any]], judge: bool) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Score loan-desk traces with UAEF.")
     parser.add_argument("--judge", action="store_true", help="add three Bedrock judge metrics")
+    parser.add_argument("--model", default=JUDGE_MODEL, help="Converse model id for --judge")
     args = parser.parse_args()
     if args.judge:
+        os.environ["UAEF_JUDGE_MODEL"] = args.model
         _watch_bedrock()
-        from uaef.config import UAEFConfig, set_config
+        from judge import install
+        from uaef.metrics.registry import get_registry
 
-        config = UAEFConfig.from_env()
-        config.llm_judge.retry_attempts = 1
-        set_config(config)
+        install(get_registry())
     pairs = _load_pairs()
     rows = [_evaluate(name, trace, ground, args.judge) for name, trace, ground in pairs]
     RESULTS.mkdir(parents=True, exist_ok=True)
     label = "judge" if args.judge else "deterministic"
     payload = {
         "mode": label,
-        "judge_model": os.environ["UAEF_LLM_MODEL_ID"] if args.judge else None,
+        "judge_model": args.model if args.judge else None,
         "judge_calls": USAGE["calls"],
         "judge_input_tokens": USAGE["input_tokens"],
         "judge_output_tokens": USAGE["output_tokens"],
@@ -253,13 +260,22 @@ def main() -> None:
     }
     (RESULTS / f"{label}.json").write_text(json.dumps(payload, indent=2) + "\n")
     _print(rows, args.judge)
+    failed = False
     if args.judge:
         print(
             f"judge: {USAGE['calls']} calls, "
             f"{USAGE['input_tokens']} in / {USAGE['output_tokens']} out, "
-            f"${_cost():.4f}"
+            f"${_cost():.4f} model {args.model}"
         )
+        missing = [line for row in rows for line in _missing_judge(row)]
+        if missing:
+            print("FAIL")
+            for line in missing:
+                print(line)
+            failed = True
     if any(not all(row["facts"].values()) for row in rows):
+        failed = True
+    if failed:
         sys.exit(1)
 
 
